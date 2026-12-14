@@ -1,0 +1,21 @@
+package-as: ForeverChatBar
+
+enable-nolib-creation: no
+
+# the release notes on CurseForge and GitHub come from CHANGELOG.md (current version only, EN + RU)
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+# the release holds the addon only: its .toc, Lua files, Bindings.xml, media/ and LICENSE
+ignore:
+  - .github
+  - .gitattributes
+  - .gitignore
+  - .luacheckrc
+  - .pkgmeta
+  - README.md
+  - CHANGELOG.md
+  - docs
+  - tests
+  - tools

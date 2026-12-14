@@ -1,0 +1,22 @@
+<Bindings>
+	<Binding name="FOREVERCHATBAR_SAY" header="FOREVERCHATBAR" category="ADDONS">ForeverChatBar.Use("SAY")</Binding>
+	<Binding name="FOREVERCHATBAR_YELL" category="ADDONS">ForeverChatBar.Use("YELL")</Binding>
+	<Binding name="FOREVERCHATBAR_PARTY" category="ADDONS">ForeverChatBar.Use("PARTY")</Binding>
+	<Binding name="FOREVERCHATBAR_RAID" category="ADDONS">ForeverChatBar.Use("RAID")</Binding>
+	<Binding name="FOREVERCHATBAR_RAID_WARNING" category="ADDONS">ForeverChatBar.Use("RAID_WARNING")</Binding>
+	<Binding name="FOREVERCHATBAR_INSTANCE_CHAT" category="ADDONS">ForeverChatBar.Use("INSTANCE_CHAT")</Binding>
+	<Binding name="FOREVERCHATBAR_GUILD" category="ADDONS">ForeverChatBar.Use("GUILD")</Binding>
+	<Binding name="FOREVERCHATBAR_OFFICER" category="ADDONS">ForeverChatBar.Use("OFFICER")</Binding>
+	<Binding name="FOREVERCHATBAR_WHISPER" category="ADDONS">ForeverChatBar.Use("WHISPER")</Binding>
+	<Binding name="FOREVERCHATBAR_EMOTE" category="ADDONS">ForeverChatBar.Use("EMOTE")</Binding>
+	<Binding name="FOREVERCHATBAR_CHANNEL1" category="ADDONS">ForeverChatBar.Use("CHANNEL1")</Binding>
+	<Binding name="FOREVERCHATBAR_CHANNEL2" category="ADDONS">ForeverChatBar.Use("CHANNEL2")</Binding>
+	<Binding name="FOREVERCHATBAR_CHANNEL3" category="ADDONS">ForeverChatBar.Use("CHANNEL3")</Binding>
+	<Binding name="FOREVERCHATBAR_CHANNEL4" category="ADDONS">ForeverChatBar.Use("CHANNEL4")</Binding>
+	<Binding name="FOREVERCHATBAR_CHANNEL5" category="ADDONS">ForeverChatBar.Use("CHANNEL5")</Binding>
+	<Binding name="FOREVERCHATBAR_CHANNEL6" category="ADDONS">ForeverChatBar.Use("CHANNEL6")</Binding>
+	<Binding name="FOREVERCHATBAR_CHANNEL7" category="ADDONS">ForeverChatBar.Use("CHANNEL7")</Binding>
+	<Binding name="FOREVERCHATBAR_CHANNEL8" category="ADDONS">ForeverChatBar.Use("CHANNEL8")</Binding>
+	<Binding name="FOREVERCHATBAR_CHANNEL9" category="ADDONS">ForeverChatBar.Use("CHANNEL9")</Binding>
+	<Binding name="FOREVERCHATBAR_CHANNEL10" category="ADDONS">ForeverChatBar.Use("CHANNEL10")</Binding>
+</Bindings>
