@@ -11,7 +11,7 @@ Markdown editor and paste the whole file). Below are the short fields and settin
     spirit of the classic ChatBar.
   - RU: Кнопки чата в один клик для World of Warcraft: Forever («Сказать», группа, гильдия, шепот, каналы) по
     мотивам классического ChatBar.
-- **Website**: the CurseForge page, once it exists.
+- **Website**: the CurseForge page, once it is public.
 - **Topics**: `world-of-warcraft`, `wow-forever`, `wow-addon`, `warcraft`, `warcraft-addon`, `wow`, `forever`,
   `chat`, `chatbar`, `chat-buttons`, `lua`, `curseforge`.
 
@@ -36,10 +36,14 @@ Markdown editor and paste the whole file). Below are the short fields and settin
 - **Issues**: https://github.com/thewoolfi/ForeverChatBar/issues
 - **Donations**: the Boosty link is at the bottom of the description, where CurseForge asks donation links to be.
 
-## After the CurseForge project is created
+## Releases
 
-1. Put its ID in the TOC: `## X-Curse-Project-ID: <id>`.
-2. Add the `CF_API_KEY` secret (a CurseForge API token) to the GitHub repository.
-3. A `vX.Y.Z` tag then runs the tests and publishes the release on GitHub and CurseForge, with `CHANGELOG.md` as
-   the release notes.
-4. Set the CurseForge page as the repository's Website.
+CurseForge project 1874596 (https://www.curseforge.com/wow/addons/foreverchatbar) takes the releases from GitHub
+itself: a webhook of the repository (push events) tells it about a new tag, and it packages the tag with `.pkgmeta`
+and `CHANGELOG.md`.
+
+1. Push `main` and the `vX.Y.Z` tag. The release workflow runs the tests and makes the GitHub release; CurseForge
+   makes its own file from the same tag within a minute or so. A new project's files show up only after moderation.
+2. Don't add `## X-Curse-Project-ID` to the TOC together with a `CF_API_KEY` secret: the packager would then upload
+   the same release a second time.
+3. When `docs/curseforge.md` changed, paste it into the project's description (the webhook doesn't do that).

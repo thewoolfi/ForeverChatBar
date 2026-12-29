@@ -6,7 +6,7 @@
 
 - **A button for every chat**: Say, Yell, Party, Raid, Raid Warning, Instance, Guild, Officer, Whisper, Emote and every channel you are in, in your own chat colours. A button shows up only when you can use it: Party in a group, Raid Warning for the raid leader and assistants, Officer for guild officers.
 - **Glossy glass buttons** on a thin strip: round or square, normal or large. No letters by default: the colours and tooltips tell the buttons apart. Turn the letters on to see them on the buttons or above them.
-- **Left-click** points the chat input at that chat. **Right-click** opens the button's menu:
+- **Left-click** opens the chat input for that chat. **Right-click** opens the button's menu:
     - **Sticky**: after you send a message, Enter opens the same chat again. All channels share this setting.
     - **Hide this button**. A channel is hidden by its name, so General stays hidden in every zone.
     - Channels: **List members** and **Leave channel**.
@@ -35,14 +35,16 @@ The settings are shared by all the characters on your account.
 
 ## Key bindings and commands
 
-- *Esc > Options > Keybindings > AddOns > ForeverChatBar*: Say, Yell, Party, Raid, Raid Warning, Instance, Guild, Officer, Whisper (reply), Emote and Channel 1–10.
-- `/fcb` opens the options at the bar. `/fcb show` and `/fcb hide` show or hide the bar, `/fcb lock` and `/fcb unlock` lock or unlock it, `/fcb reset` puts it back above the chat window.
+- *Esc > Options > Keybindings > AddOns > ForeverChatBar*: Say, Yell, Party, Raid, Raid Warning, Instance, Guild, Officer, Whisper (reply), Emote and Channel 1–10. On the mouse wheel a binding only picks the chat; Enter then opens it.
+- `/fcb` opens the options menu at the mouse. `/fcb show` and `/fcb hide` show or hide the bar, `/fcb lock` and `/fcb unlock` lock or unlock it, `/fcb reset` puts it back above the chat window.
 
 ## Boss fights, keystones and PvP matches
 
-WoW Forever plays by the Midnight rules: while the game restricts chat, an addon that has meddled with the chat input can get **your own** messages blocked. ForeverChatBar is made not to:
+WoW Forever plays by the Midnight rules: once an addon has opened the chat input with its own code, the game no longer trusts it. In a fight it can then block **your own** messages, and with a gamepad closing a window gives an error. ForeverChatBar 1.0.0 did open the input; since 1.0.1 it leaves that to the game:
 
-- it touches the chat input only the way the game's own chat menu does: it picks the input, activates it, sets its chat type or target and refreshes its header;
+- a button is a chat link, like a channel or a player's name in the chat window: you click it, and the game opens the input;
+- a key bound to a button is passed on to the game's own "open chat" or "reply";
+- the right-click menus are the addon's own, so they are safe with a gamepad too;
 - it writes nothing into Blizzard's frames and tables, hooks no chat functions and never edits the chat windows' channel lists. That is why the old ChatBar's "block channel" is not here: the chat window's own settings do that;
 - from chat events it reads only which chat a message came to and whether it was yours, never the secret text or names;
 - **List members** and **Leave channel** are greyed out while the game refuses them.
@@ -61,7 +63,7 @@ Found a bug or have an idea? Leave a comment or open an issue on [GitHub](https:
 
 - **Кнопка на каждый чат**: «Сказать», «Крик», группа, рейд, объявление рейду, подземелье, гильдия, офицеры, шепот, эмоция и каждый канал, в котором вы состоите, — в цветах вашего чата. Кнопка появляется, только когда ей можно пользоваться: группа — в группе, объявление — у лидера и помощников рейда, офицерский чат — у офицеров гильдии.
 - **Глянцевые стеклянные кнопки** на тонкой полосе: круглые или квадратные, обычные или большие. По умолчанию без букв — кнопки различают по цвету и подсказке; подписи можно включить на кнопках или над ними.
-- **ЛКМ** переключает поле ввода на этот чат. **ПКМ** открывает меню кнопки:
+- **ЛКМ** открывает поле ввода для этого чата. **ПКМ** открывает меню кнопки:
     - **«Запоминать»**: после отправки сообщения Enter снова открывает тот же чат. У всех каналов эта настройка общая.
     - **«Скрыть кнопку»**. Канал скрывается по названию, поэтому «Общий» скрыт во всех зонах.
     - Для каналов: **«Список участников»** и **«Покинуть канал»**.
@@ -90,14 +92,16 @@ Found a bug or have an idea? Leave a comment or open an issue on [GitHub](https:
 
 ## Клавиши и команды
 
-- *Esc → Параметры → Назначение клавиш → Модификации → ForeverChatBar*: «Сказать», «Крик», группа, рейд, объявление рейду, подземелье, гильдия, офицер, шепот (ответ), эмоция и каналы 1–10.
-- `/fcb` открывает настройки у панели. `/fcb show` и `/fcb hide` показывают и скрывают панель, `/fcb lock` и `/fcb unlock` закрепляют и открепляют её, `/fcb reset` возвращает её на место над окном чата.
+- *Esc → Параметры → Назначение клавиш → Модификации → ForeverChatBar*: «Сказать», «Крик», группа, рейд, объявление рейду, подземелье, гильдия, офицер, шепот (ответ), эмоция и каналы 1–10. На колесе мыши такая привязка только выбирает чат, открывает его Enter.
+- `/fcb` открывает меню настроек у курсора. `/fcb show` и `/fcb hide` показывают и скрывают панель, `/fcb lock` и `/fcb unlock` закрепляют и открепляют её, `/fcb reset` возвращает её на место над окном чата.
 
 ## Боссы, ключи, PvP-матчи
 
-В WoW Forever действуют правила Midnight: пока игра ограничивает чат, аддон, который вмешивался в поле ввода, может привести к блокировке **ваших собственных** сообщений. ForeverChatBar сделан так, чтобы этого не было:
+В WoW Forever действуют правила Midnight: если аддон открыл поле ввода чата своим кодом, игра больше ему не доверяет. Тогда в бою она может заблокировать **ваши собственные** сообщения, а с геймпадом закрытие окна даёт ошибку. ForeverChatBar 1.0.0 открывал поле сам; начиная с 1.0.1 это делает только игра:
 
-- с полем ввода он делает ровно то же, что меню чата самой игры: выбирает поле, активирует его, ставит тип чата или адресата и обновляет заголовок;
+- кнопка — это ссылка чата, как канал или имя игрока в окне чата: вы щёлкаете по ней, а поле открывает игра;
+- клавиша, назначенная на кнопку, передаётся игровому действию «открыть чат» или «ответить»;
+- меню по ПКМ — собственные меню аддона, поэтому и с геймпадом они безопасны;
 - ничего не записывает во фреймы и таблицы Blizzard, не перехватывает функции чата и не меняет списки каналов окон чата. Поэтому функции «заблокировать канал» из старого ChatBar здесь нет: это делают настройки самого окна чата;
 - из событий чата узнаёт только, в какой чат пришло сообщение и ваше ли оно, — секретный текст и имена не читает;
 - **«Список участников»** и **«Покинуть канал»** недоступны, пока игра их запрещает.

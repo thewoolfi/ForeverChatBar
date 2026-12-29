@@ -4,7 +4,7 @@
 
 ## English
 
-**1.0.0** · World of Warcraft: Forever 1.60.1 (Interface 16001) · English and Russian
+**1.0.1** · World of Warcraft: Forever 1.60.1 (Interface 16001) · English and Russian
 
 [Download](https://github.com/thewoolfi/ForeverChatBar/releases/latest) ·
 [Report a bug](https://github.com/thewoolfi/ForeverChatBar/issues) ·
@@ -22,7 +22,7 @@ writing in Say, Party, Guild, a whisper or any of your channels, and the text yo
   group, Raid Warning for the raid leader and assistants, Officer for guild officers.
 - **Glossy glass buttons** on a thin strip: round or square, normal or large. No letters by default: the colours
   and tooltips tell the buttons apart. Turn the letters on to see them on the buttons or above them.
-- **Left-click** points the chat input at that chat. **Right-click** opens the button's menu:
+- **Left-click** opens the chat input for that chat. **Right-click** opens the button's menu:
   - **Sticky**: after you send a message, Enter opens the same chat again. All channels share this setting.
   - **Hide this button**. A channel is hidden by its name, so General stays hidden in every zone.
   - Channels: **List members** and **Leave channel**.
@@ -57,21 +57,25 @@ The settings are shared by all the characters on your account.
 ### Key bindings and commands
 
 - *Esc > Options > Keybindings > AddOns > ForeverChatBar*: Say, Yell, Party, Raid, Raid Warning, Instance,
-  Guild, Officer, Whisper (reply), Emote and Channel 1–10.
-- `/fcb` opens the options at the bar. `/fcb show` and `/fcb hide` show or hide the bar, `/fcb lock` and
+  Guild, Officer, Whisper (reply), Emote and Channel 1–10. On the mouse wheel a binding only picks the chat; Enter
+  then opens it. A key you bind during a fight starts working when the fight is over.
+- `/fcb` opens the options menu at the mouse. `/fcb show` and `/fcb hide` show or hide the bar, `/fcb lock` and
   `/fcb unlock` lock or unlock it, `/fcb reset` puts it back above the chat window. `/foreverchatbar` works too.
 
 ### Boss fights, keystones and PvP matches
 
-WoW Forever plays by the Midnight rules: while the game restricts chat, an addon that has meddled with the chat
-input can get **your own** messages blocked. ForeverChatBar is made not to:
+WoW Forever plays by the Midnight rules: once an addon has opened the chat input with its own code, the game no
+longer trusts it. In a fight it can then block **your own** messages, and with a gamepad closing a window gives an
+error. ForeverChatBar 1.0.0 did open the input; since 1.0.1 it leaves that to the game:
 
-- it touches the chat input only the way the game's own chat menu does: it picks the input, activates it, sets
-  its chat type or target and refreshes its header;
+- a button is a chat link, like a channel or a player's name in the chat window: you click it, and the game opens
+  the input;
+- a key bound to a button is passed on to the game's own "open chat" or "reply";
+- the right-click menus are the addon's own: a game menu opened by an addon gives the same gamepad error;
+- "Sticky" is worked out on the input as your message goes out, without changing the game's own setting;
 - it writes nothing into Blizzard's frames and tables, hooks no chat functions and never edits the chat windows'
   channel lists. That is why the old ChatBar's "block channel" is not here: the chat window's own settings do
   that;
-- it changes the game's "sticky" setting only for the chat types you change in the menu;
 - from chat events it reads only which chat a message came to and whether it was yours, never the secret text
   or names;
 - the links window never takes the keyboard focus away from the chat input;
@@ -87,9 +91,10 @@ you, you can [support the author on Boosty](https://boosty.to/andrewwoolfi).
 
 ### Development and license
 
-- `lua5.1 tests/run.lua`: tests against a mock of the game API (`tests/wow_mock.lua`). The mock refuses any
-  write to the chat input's fields and any use of `OpenChat`, `ReplyTell` or the options panel's open call; the
-  tests check that the keyboard focus is never taken away from the chat input.
+- `lua5.1 tests/run.lua`: tests against a mock of the game API (`tests/wow_mock.lua`). The mock opens the chat
+  input for a click on a chat link, as the game does, and refuses addon code that opens, focuses or writes on the
+  input, uses the game's menus or opens the options panel; the tests check that the keyboard focus is never taken
+  away from the chat input.
 - `~/.luarocks/bin/luacheck .`: lint (config in `.luacheckrc`).
 - `tools/deploy.sh`: copies the addon into the game for a test (the game's AddOns folder: `WOW_ADDONS=...`). It
   refuses if there is a merge, conflict markers, a Lua syntax error or a failing test.
@@ -101,15 +106,15 @@ you, you can [support the author on Boosty](https://boosty.to/andrewwoolfi).
   textures composited and shrunk to a screen size (`--ppu`: screen pixels per UI unit), with hovered, pressed
   and flashing buttons.
 - Releases: one commit per version, `CHANGELOG.md` holds the current version only (English and Russian). A tag
-  `vX.Y.Z` runs `.github/workflows/release.yml`: tests, then the BigWigs packager (GitHub release; CurseForge
-  once `## X-Curse-Project-ID` and the `CF_API_KEY` secret are set). The CurseForge page text is
+  `vX.Y.Z` runs `.github/workflows/release.yml`: tests, then the BigWigs packager (GitHub release). CurseForge
+  packages the same tag itself, told by a webhook of this repository. The CurseForge page text is
   `docs/curseforge.md`; the short fields for CurseForge and GitHub are in `docs/publishing.md`.
 
 Apache License 2.0.
 
 ## Русский
 
-**1.0.0** · World of Warcraft: Forever 1.60.1 (Interface 16001) · английский и русский языки
+**1.0.1** · World of Warcraft: Forever 1.60.1 (Interface 16001) · английский и русский языки
 
 [Скачать](https://github.com/thewoolfi/ForeverChatBar/releases/latest) ·
 [Сообщить об ошибке](https://github.com/thewoolfi/ForeverChatBar/issues) ·
@@ -128,7 +133,7 @@ Apache License 2.0.
   офицеров гильдии.
 - **Глянцевые стеклянные кнопки** на тонкой полосе: круглые или квадратные, обычные или большие. По умолчанию
   без букв — кнопки различают по цвету и подсказке; подписи можно включить на кнопках или над ними.
-- **ЛКМ** переключает поле ввода на этот чат. **ПКМ** открывает меню кнопки:
+- **ЛКМ** открывает поле ввода для этого чата. **ПКМ** открывает меню кнопки:
   - **«Запоминать»**: после отправки сообщения Enter снова открывает тот же чат. У всех каналов эта настройка
     общая.
   - **«Скрыть кнопку»**. Канал скрывается по названию, поэтому «Общий» скрыт во всех зонах.
@@ -165,22 +170,25 @@ Apache License 2.0.
 ### Клавиши и команды
 
 - *Esc → Параметры → Назначение клавиш → Модификации → ForeverChatBar*: «Сказать», «Крик», группа, рейд,
-  объявление рейду, подземелье, гильдия, офицер, шепот (ответ), эмоция и каналы 1–10.
-- `/fcb` открывает настройки у панели. `/fcb show` и `/fcb hide` показывают и скрывают панель, `/fcb lock` и
+  объявление рейду, подземелье, гильдия, офицер, шепот (ответ), эмоция и каналы 1–10. На колесе мыши такая
+  привязка только выбирает чат, открывает его Enter. Клавиша, назначенная во время боя, заработает после него.
+- `/fcb` открывает меню настроек у курсора. `/fcb show` и `/fcb hide` показывают и скрывают панель, `/fcb lock` и
   `/fcb unlock` закрепляют и открепляют её, `/fcb reset` возвращает её на место над окном чата. Работает и
   `/foreverchatbar`.
 
 ### Боссы, ключи, PvP-матчи
 
-В WoW Forever действуют правила Midnight: пока игра ограничивает чат, аддон, который вмешивался в поле ввода,
-может привести к блокировке **ваших собственных** сообщений. ForeverChatBar сделан так, чтобы этого не было:
+В WoW Forever действуют правила Midnight: если аддон открыл поле ввода чата своим кодом, игра больше ему не
+доверяет. Тогда в бою она может заблокировать **ваши собственные** сообщения, а с геймпадом закрытие окна даёт
+ошибку. ForeverChatBar 1.0.0 открывал поле сам; начиная с 1.0.1 это делает только игра:
 
-- с полем ввода он делает ровно то же, что меню чата самой игры: выбирает поле, активирует его, ставит тип чата
-  или адресата и обновляет заголовок;
-- ничего не записывает во фреймы и таблицы Blizzard, не перехватывает функции чата и не меняет списки каналов
-  окон чата. Поэтому функции «заблокировать канал» из старого ChatBar здесь нет: это делают настройки самого
-  окна чата;
-- меняет игровую настройку «запоминать» только для тех типов чата, которые вы меняете в меню;
+- кнопка — это ссылка чата, как канал или имя игрока в окне чата: вы щёлкаете по ней, а поле открывает игра;
+- клавиша, назначенная на кнопку, передаётся игровому действию «открыть чат» или «ответить»;
+- меню по ПКМ — собственные меню аддона: меню игры, открытое аддоном, даёт ту же ошибку с геймпадом;
+- «Запоминать» работает на самом поле ввода в момент отправки и не меняет настройку игры;
+- аддон ничего не записывает во фреймы и таблицы Blizzard, не перехватывает функции чата и не меняет списки
+  каналов окон чата. Поэтому функции «заблокировать канал» из старого ChatBar здесь нет: это делают настройки
+  самого окна чата;
 - из событий чата узнаёт только, в какой чат пришло сообщение и ваше ли оно, — секретный текст и имена не читает;
 - окно со ссылкой не забирает фокус клавиатуры у поля ввода чата;
 - **«Список участников»** и **«Покинуть канал»** недоступны, пока игра их запрещает.
@@ -195,9 +203,10 @@ Apache License 2.0.
 
 ### Разработка и лицензия
 
-- `lua5.1 tests/run.lua` — тесты на имитации игрового API (`tests/wow_mock.lua`). Имитация не даёт записывать
-  свойства поля ввода чата и вызывать `OpenChat`, `ReplyTell` и открытие панели настроек; тесты проверяют, что
-  фокус клавиатуры никогда не уходит с поля ввода чата.
+- `lua5.1 tests/run.lua` — тесты на имитации игрового API (`tests/wow_mock.lua`). Имитация открывает поле ввода
+  чата по щелчку на ссылке, как игра, и не даёт коду аддона открывать его, забирать ему фокус, писать в его
+  свойства, открывать меню игры и панель настроек; тесты проверяют, что фокус клавиатуры никогда не уходит с поля
+  ввода чата.
 - `~/.luarocks/bin/luacheck .` — проверка кода (настройки в `.luacheckrc`).
 - `tools/deploy.sh` — копирует аддон в игру для проверки (папка AddOns игры — `WOW_ADDONS=...`). Отказывается, если не завершено слияние, есть маркеры
   конфликта, синтаксические ошибки Lua или упавшие тесты.
@@ -209,8 +218,8 @@ Apache License 2.0.
   текстуры, сведённые и уменьшенные до экранного размера (`--ppu` — пикселей экрана на единицу интерфейса), с
   кнопкой под курсором, нажатой и светящейся.
 - Релизы: один коммит на версию, в `CHANGELOG.md` только текущая версия (на английском и русском). Тег `vX.Y.Z`
-  запускает `.github/workflows/release.yml`: тесты, затем упаковщик BigWigs (релиз на GitHub; CurseForge — когда
-  заданы `## X-Curse-Project-ID` и секрет `CF_API_KEY`). Текст страницы CurseForge — `docs/curseforge.md`,
+  запускает `.github/workflows/release.yml`: тесты, затем упаковщик BigWigs (релиз на GitHub). CurseForge
+  собирает тот же тег сам, по вебхуку этого репозитория. Текст страницы CurseForge — `docs/curseforge.md`,
   короткие поля для CurseForge и GitHub — `docs/publishing.md`.
 
 Лицензия Apache 2.0.

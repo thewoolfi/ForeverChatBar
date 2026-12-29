@@ -1,68 +1,94 @@
--- Sticky chat types: the game's ChatTypeInfo is written only for what the player changed.
+-- Sticky chat types: after a message, Enter reopens the same chat. The game's own table is never
+-- written to; the player's choices are carried out on the input as a message goes out.
 dofile("tests/wow_mock.lua")
-local W = WOW
+local W, input = WOW, WOW.input
 
--- ChatTypeInfo entries become proxies that log every write
-local writes = {}
+-- ChatTypeInfo refuses every write
 local function Watch()
     for key, info in pairs(ChatTypeInfo) do
-        local store = info
         ChatTypeInfo[key] = setmetatable({}, {
-            __index = store,
-            __newindex = function(_, k, v) writes[#writes + 1] = key .. "." .. k .. "=" .. tostring(v); store[k] = v end,
+            __index = info,
+            __newindex = function(_, k) error("addon code wrote ChatTypeInfo." .. key .. "." .. k) end,
         })
     end
 end
 Watch()
 
 local FCB = W.Load()
-W.Eq(#writes, 0, "nothing written by default")
 local Chat = FCB.Chat
 W.Keys()
 
-W.Check(Chat.IsSticky("WHISPER"), "whisper is sticky in the game")
-Chat.SetSticky("WHISPER", false)
-W.Eq(ChatTypeInfo.WHISPER.sticky, 0)
-W.Eq(FCB.db.sticky.WHISPER, 0, "saved")
-W.Eq(writes[1], "WHISPER.sticky=0")
-Chat.SetSticky("WHISPER", true)
-W.Eq(ChatTypeInfo.WHISPER.sticky, 1)
-W.Eq(FCB.db.sticky.WHISPER, nil, "back to the game's own value: nothing saved")
+-- sends a line from a button's chat; returns where Enter opens the input next
+local function After(key, text)
+    W.Mouse(FCB.Bar.Button(key))
+    W.Send(text or "hi")
+    W.AsGame(ChatFrameUtil.OpenChat)
+    local at = input.attributes.chatType
+    W.Escape()
+    return at
+end
 
--- channels share one setting
-Chat.SetSticky("CHANNEL2", false)
-W.Eq(ChatTypeInfo.CHANNEL.sticky, 0)
+-- as in the game while nothing was changed
+W.Eq(After("SAY"), "SAY")
+W.Eq(After("YELL"), "SAY", "yell isn't sticky in the game")
+W.Eq(After("CHANNEL2"), "CHANNEL")
+W.Eq(After("SAY"), "SAY")
+W.Check(Chat.IsSticky("WHISPER") and not Chat.IsSticky("EMOTE"))
+
+-- yell made sticky, from its menu
+W.OpenMenu("YELL")
+W.Check(not W.Row("Sticky").tick:IsShown(), "unticked")
+W.Pick("Sticky")
+W.Check(W.Row("Sticky").tick:IsShown(), "ticked, the menu stays open")
+FCB.Menu.Close()
+W.Eq(FCB.db.sticky.YELL, 1, "saved")
+W.Eq(After("YELL"), "YELL", "Enter reopens yell")
+W.Eq(After("SAY"), "SAY", "until another chat is used")
+
+-- channels share one setting: made not sticky, the chat before them comes back
+W.OpenMenu("CHANNEL1")
+W.Pick("Sticky channels")
+FCB.Menu.Close()
 W.Eq(FCB.db.sticky.CHANNEL, 0)
-W.Check(not Chat.IsSticky("CHANNEL1"), "every channel")
+W.Check(not Chat.IsSticky("CHANNEL2"), "every channel")
+W.Eq(After("CHANNEL2"), "SAY")
+W.Eq(W.LastCall("Sent")[2], "CHANNEL", "the message itself went to the channel")
+W.Eq(After("YELL"), "YELL")
+W.Eq(After("CHANNEL1"), "YELL")
 
--- yell is not sticky in the game; making it sticky is saved
-Chat.SetSticky("YELL", true)
-W.Eq(FCB.db.sticky.YELL, 1)
+-- whispers: Battle.net ones go with them
+Chat.SetSticky("WHISPER", false)
+WOW.state.lastTell, WOW.state.lastTellType = "Carol#1234", "BN_WHISPER"
+W.Eq(After("WHISPER"), "YELL", "not kept on the person")
+W.Eq(W.LastCall("Sent")[2], "BN_WHISPER")
+Chat.SetSticky("WHISPER", true)
+W.Eq(FCB.db.sticky.WHISPER, nil, "back to the game's own choice: nothing saved")
+W.Eq(After("WHISPER"), "BN_WHISPER")
 
--- from the button menu
-FCB.Bar.Button("EMOTE"):Click("RightButton")
-local box = W.menu:Find("Sticky")
-W.Check(not box:IsSelected(), "emote is not sticky")
-box:Pick()
-W.Eq(ChatTypeInfo.EMOTE.sticky, 1)
-FCB.Bar.Button("CHANNEL1"):Click("RightButton")
-W.Check(W.menu:Find("Sticky channels"), "channels say they share it")
+-- the input is opened again at once: the chat the player just picked is left alone
+W.Mouse(FCB.Bar.Button("CHANNEL2"))
+input.text = "hi"
+input.attributes.stickyType = "SAY"
+for _, fn in ipairs(EventRegistry.callbacks["ChatFrame.OnEditBoxPreSendText"]) do fn(W.editBox) end
+input.attributes.stickyType = "CHANNEL"
+W.Escape()
+input.attributes.chatType = "GUILD"
+W.RunTimers(0.1)
+W.Eq(input.attributes.stickyType, "SAY")
+W.Eq(input.attributes.chatType, "GUILD")
 
--- next session: only the saved choices are applied, bad values dropped
+-- next session: bad and outdated saved values are dropped
 local saved = ForeverChatBarDB
-saved.sticky.SAY = 7
-saved.sticky.NOPE = 0
+saved.sticky.SAY, saved.sticky.NOPE, saved.sticky.GUILD = 7, 0, 1
 dofile("tests/wow_mock.lua")
-W = WOW
-writes = {}
+W, input = WOW, WOW.input
 Watch()
 FCB = W.Load({ db = saved })
-W.Eq(ChatTypeInfo.CHANNEL.sticky, 0)
-W.Eq(ChatTypeInfo.YELL.sticky, 1)
-W.Eq(ChatTypeInfo.EMOTE.sticky, 1)
-W.Eq(ChatTypeInfo.SAY.sticky, 1, "invalid value ignored")
-W.Eq(FCB.db.sticky.SAY, nil, "invalid value dropped")
-W.Eq(FCB.db.sticky.NOPE, nil, "unknown chat type dropped")
-W.Eq(#writes, 3, "three writes: channel, yell, emote")
+Chat = FCB.Chat
+W.Check(Chat.IsSticky("YELL") and not Chat.IsSticky("CHANNEL1"), "the choices are there")
+W.Eq(FCB.db.sticky.SAY, nil, "invalid value")
+W.Eq(FCB.db.sticky.NOPE, nil, "unknown chat type")
+W.Eq(FCB.db.sticky.GUILD, nil, "same as the game's own")
 
+W.Eq(#W.errors, 0, "no errors reported")
 print("test_sticky: ok")

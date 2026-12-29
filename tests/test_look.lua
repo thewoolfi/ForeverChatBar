@@ -14,7 +14,7 @@ local LAYERS = { -- field, texture, layer, blend
     { "glow", "Glow", "ARTWORK", "ADD" },
     { "overlay", "Overlay", "ARTWORK" },
     { "press", "Press", "ARTWORK" },
-    { "highlight", "Body", "HIGHLIGHT", "ADD" },
+    { "highlight", "Body", "OVERLAY", "ADD" },
     { "flash", "Halo", "OVERLAY", "ADD" },
 }
 
@@ -37,7 +37,8 @@ local function CheckButton(key, style, size)
     -- draw order inside the button: body, light, rim and gloss, pressed shadow
     W.Check(b.fill.sublevel == nil or b.fill.sublevel < b.glow.sublevel, "glow above the body")
     W.Check(b.glow.sublevel < b.overlay.sublevel and b.overlay.sublevel < b.press.sublevel, "gloss above the glow")
-    W.Check(not b.press:IsShown(), key .. ": not pressed")
+    W.Eq(b.highlight.sublevel, 7, "the hover light above everything, the label too")
+    W.Check(not b.press:IsShown() and not b.highlight:IsShown(), key .. ": not pressed, no mouse on it")
 end
 
 for _, style in ipairs({ { "round", "Round" }, { "square", "Square" } }) do
@@ -65,20 +66,23 @@ W.Eq(yell.highlight.color[4], 0.25, "hover: a quarter brighter")
 W.Eq(yell.shadow.color, nil, "the shadow keeps its own black")
 
 -- pressed: darker, gloss dimmed, the inside shadow shown; back on release
-yell:RunScript("OnMouseDown", "LeftButton")
+W.MouseOver(yell)
+W.Check(yell.highlight:IsShown(), "the mouse on it")
+W.MouseDown("LeftButton")
 W.Check(Near(yell.fill.color[1], r * 0.78), "pressed: darker")
 W.Check(yell.press:IsShown(), "pressed: shadow inside")
 W.Eq(yell.overlay:GetAlpha(), 0.7, "pressed: gloss dimmed")
-yell:RunScript("OnMouseUp", "LeftButton")
+W.MouseUp("LeftButton")
 W.Eq(yell.fill.color[1], r, "released")
 W.Check(not yell.press:IsShown(), "released: no shadow inside")
 W.Eq(yell.overlay:GetAlpha(), 1)
 -- a colour change while pressed keeps the pressed look until release
-yell:RunScript("OnMouseDown", "LeftButton")
+W.MouseDown("LeftButton")
 W.Fire("UPDATE_CHAT_COLOR", "YELL", r, g, b)
 W.Check(Near(yell.fill.color[1], r * 0.78), "still pressed after a colour update")
 yell:Hide()
-W.Check(not yell.press:IsShown(), "hiding releases it")
+W.Check(not yell.press:IsShown() and not yell.highlight:IsShown(), "hiding releases it")
+W.MouseAway()
 yell:Show()
 W.Eq(yell.fill.color[1], r)
 

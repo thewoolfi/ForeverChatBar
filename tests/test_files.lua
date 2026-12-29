@@ -32,15 +32,23 @@ end
 
 -- Taint rules: the addon never uses these (see the note at the top of Chat.lua)
 local forbidden = {
-    "ChatFrameUtil%.OpenChat", "ChatFrameUtil%.ReplyTell", "ChatFrameUtil%.SendTell", "ChatFrame_OpenChat",
-    "ChatEdit_", "hooksecurefunc", ":AddChannel%(", ":RemoveChannel%(", "AddChatWindowChannel",
+    -- opening or focusing the chat input, whichever way
+    "ChatFrameUtil%.OpenChat", "ChatFrameUtil%.ActivateChat", "ChatFrameUtil%.ReplyTell", "ChatFrameUtil%.SendTell",
+    "ChatFrameUtil%.SendBNetTell", "ChatFrameUtil%.FocusActiveWindow", "ChatFrameUtil%.InsertLink", "ChatFrame_OpenChat",
+    "ChatEdit_", "editBox:SetFocus", "editBox:Show", "SetGamepadFocus", "SetItemRef",
+    -- the click on a link must stay the game's own
+    "\"OnHyperlinkClick\"", ":Click%(",
+    -- the game's menus (with the gamepad on they taint the handling of its buttons)
+    "MenuUtil", "Menu%.GetManager", "Menu%.ModifyMenu", "UIDropDownMenu",
+    "hooksecurefunc", ":AddChannel%(", ":RemoveChannel%(", "AddChatWindowChannel",
     "RemoveChatWindowChannel", "OpenToCategory", "SendChatMessage", "ShowUIPanel", "JoinChannelByName",
     "JoinPermanentChannel", "editBox%.[%a_]+%s*=", "ChatTypeInfo%[[^%]]+%]%s*=",
     -- the links window is the addon's own frame: no Blizzard popup, nothing added to Blizzard's tables
     "insert%(%s*UISpecialFrames", "UISpecialFrames%s*%[", "StaticPopupDialogs%s*%[", "StaticPopup_Show",
-    "SetPropagateKeyboardInput", "LaunchURL",
+    "LaunchURL",
 }
 for file, text in pairs(sources) do
+    text = text:gsub("%-%-[^\n]*", "") -- (the comments may name them)
     for _, pattern in ipairs(forbidden) do
         W.Check(not text:find(pattern), file .. " uses " .. pattern)
     end
@@ -60,7 +68,9 @@ for name, code in bindings:gmatch('<Binding name="([%w_]+)"[^>]*>(.-)</Binding>'
     W.Check(FCB.Chat.BY_KEY[key] or FCB.Chat.ChannelID(key), "binding key " .. key)
     W.Eq("FOREVERCHATBAR_" .. key, name, "binding name matches its key")
     local ok = assert(loadstring("return " .. code))()
-    if FCB.Chat.ChannelID(key) and not WOW.state.channels[FCB.Chat.ChannelID(key)] then
+    if key == "WHISPER" then
+        W.Check(not ok, "nobody to whisper")
+    elseif FCB.Chat.ChannelID(key) and not WOW.state.channels[FCB.Chat.ChannelID(key)] then
         W.Check(not ok, key .. ": not in that channel")
     else
         W.Check(ok, key .. " runs")

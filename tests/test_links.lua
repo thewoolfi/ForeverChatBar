@@ -17,23 +17,24 @@ local function Grip()
     end
 end
 
-local function Tooltip(item)
-    local tip = { lines = {} }
-    item.tooltip(tip, item)
-    return table.concat(tip.lines, "\n")
+local function Tooltip(row)
+    W.MouseOver(row)
+    local text = table.concat(GameTooltip.lines, "\n")
+    W.MouseAway()
+    return text
 end
 
 local function OptionsMenu()
     Grip():Click("RightButton")
-    local items = W.menu.children
-    return items[#items - 1], items[#items], items[#items - 2]
+    local rows = FCB.Menu.Rows()
+    return rows[#rows - 1], rows[#rows], rows[#rows - 2]
 end
 
 -- the bar's options menu ends with the two links, after a divider
 local github, support, divider = OptionsMenu()
-W.Eq(divider.kind, "divider", "a divider before the links")
-W.Eq(github.text, "The project on GitHub")
-W.Eq(support.text, "Support the author")
+W.Check(divider.line:IsShown() and not github.line:IsShown(), "a divider before the links")
+W.Eq(github.text:GetText(), "The project on GitHub")
+W.Eq(support.text:GetText(), "Support the author")
 W.Check(Tooltip(github):find(GITHUB, 1, true), "the GitHub item's tooltip shows its link")
 W.Check(Tooltip(support):find(SUPPORT, 1, true), "the support item's tooltip shows its link")
 
@@ -41,7 +42,7 @@ W.Check(Tooltip(support):find(SUPPORT, 1, true), "the support item's tooltip sho
 -- must not take it: neither its input focusing itself as it appears, nor a SetFocus. (Moving the focus
 -- runs the chat input's own handlers inside the addon's code.)
 W.keyboardFocus, input.active = W.editBox, true
-github:Pick()
+github:Click()
 local d = Links.Window()
 W.Check(d and d:IsShown(), "the window is shown")
 W.Eq(W.keyboardFocus, W.editBox, "the chat input keeps the focus")
@@ -83,7 +84,7 @@ W.Eq(W.keyboardFocus, nil, "the focus left with the window")
 
 -- nothing has the focus: the window takes it and selects the link
 github, support = OptionsMenu()
-support:Pick()
+support:Click()
 W.Check(d:IsShown())
 W.Eq(d.title:GetText(), "Support ForeverChatBar")
 W.Check(d.body:GetText():find("thank you for your support", 1, true))

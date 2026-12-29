@@ -132,6 +132,9 @@ ru["Bar position reset."] = "Панель возвращена на место."
 
 -- key bindings (Esc > Options > Keybindings > AddOns)
 ru["Whisper (reply)"] = "Шепот (ответ)"
+ru["Press Enter to write to this chat: %s"] = "Нажмите Enter, чтобы писать в этот чат: %s"
+ru["Nobody to whisper yet: click the Whisper button and type a name."] =
+    "Пока некому шепнуть: нажмите кнопку шепота и введите имя."
 
 for k, v in pairs(en) do rawset(L, k, v) end
 if GetLocale and GetLocale() == "ruRU" then

@@ -1,6 +1,5 @@
-# Packages the addon when a version tag is pushed (git tag v1.0.0 && git push origin v1.0.0):
-# a zip on the GitHub release, and an upload to CurseForge once the project ID is in the TOC
-# (## X-Curse-Project-ID) and the CF_API_KEY secret is set in the repository settings.
+# Makes the GitHub release when a version tag is pushed (git tag v1.2.3 && git push origin v1.2.3).
+# CurseForge packages the same tag itself, told by a webhook of the repository (docs/publishing.md).
 name: Package and release
 
 on:

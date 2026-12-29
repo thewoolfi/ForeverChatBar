@@ -93,8 +93,9 @@ local function ButtonTooltip(self)
     local title, r, g, b = Bar.Describe(self.key, self.channel)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText(title, r, g, b)
-    if self.key == "WHISPER" then
-        local reply, retell = Chat.LastTell(), Chat.LastTold()
+    local reply, _, secret = Chat.LastTell()
+    if self.key == "WHISPER" and not secret then -- (a secret name is answered too, but can't be shown)
+        local retell = Chat.LastTold()
         if reply then
             GameTooltip:AddLine(L["Left-click: reply to %s"]:format(reply), 1, 1, 1)
         elseif retell then
@@ -113,14 +114,17 @@ local function HideTooltip(self)
     if GameTooltip:GetOwner() == self then GameTooltip:Hide() end
 end
 
-local function OnClick(self, mouseButton)
+-- The mouse was pressed and let go on a button. A left click has opened the chat by now: it went to
+-- the button's chat link (see "Link buttons" in Chat.lua).
+local function OnPressed(self, mouseButton)
     HideTooltip(self)
     self.flashUntil = 0
-    if mouseButton == "RightButton" then
-        FCB.Menu.OpenButton(self)
-    else
-        Chat.Use(self.key)
-    end
+    if mouseButton == "RightButton" then FCB.Menu.OpenButton(self) end
+end
+
+local function OnOver(self, isOver)
+    self.highlight:SetShown(isOver)
+    if isOver then ButtonTooltip(self) else HideTooltip(self) end
 end
 
 -- The light gathered at the bottom of the glass: weaker on light colours (white would wash out).
@@ -151,10 +155,9 @@ end
 -- in the chat colour, light at its bottom (ADD), a dark rim with a white gloss on top; a shadow
 -- inside while pressed, brighter under the mouse, a glow around it while flashing.
 local function CreateButton(key)
-    local b = CreateFrame("Button", nil, bar)
+    local b = Chat.CreateLinkButton(bar)
     b.key = key
     b.r, b.g, b.b = 1, 1, 1
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b.shadow = b:CreateTexture(nil, "BACKGROUND")
     b.fill = b:CreateTexture(nil, "ARTWORK")
     b.glow = b:CreateTexture(nil, "ARTWORK", nil, 1)
@@ -162,9 +165,10 @@ local function CreateButton(key)
     b.overlay = b:CreateTexture(nil, "ARTWORK", nil, 2)
     b.press = b:CreateTexture(nil, "ARTWORK", nil, 3)
     b.press:Hide()
-    b.highlight = b:CreateTexture(nil, "HIGHLIGHT")
+    b.highlight = b:CreateTexture(nil, "OVERLAY", nil, 7) -- (the game's own HIGHLIGHT layer blinks over a link)
     b.highlight:SetBlendMode("ADD")
     b.highlight:SetVertexColor(1, 1, 1, 0.25)
+    b.highlight:Hide()
     b.flash = b:CreateTexture(nil, "OVERLAY", nil, -1)
     b.flash:SetBlendMode("ADD")
     b.flash:SetAlpha(0)
@@ -181,15 +185,12 @@ local function CreateButton(key)
     end)
     b.flashAnim = anim
 
-    b:SetScript("OnClick", OnClick)
-    b:SetScript("OnEnter", ButtonTooltip)
-    b:SetScript("OnLeave", HideTooltip)
-    b:SetScript("OnMouseDown", function(self) SetPressed(self, true) end)
-    b:SetScript("OnMouseUp", function(self) SetPressed(self, false) end)
-    b:SetScript("OnHide", function(self)
-        SetPressed(self, false)
-        self.flashAnim:Stop()
-    end)
+    b.OnOver, b.OnPress, b.OnPressed = OnOver, SetPressed, OnPressed
+    if key == "WHISPER" then -- its link follows who whispered last
+        function b:OnLook() Chat.SetLink(self, Chat.ButtonLink(key)) end
+    end
+    b:SetScript("OnClick", function(self) Chat.Use(self.key) end) -- (a click beside the link, if there ever is one)
+    b:HookScript("OnHide", function(self) self.flashAnim:Stop() end)
     buttons[key] = b
     return b
 end
@@ -202,6 +203,7 @@ end
 -- Shape and size (on a style or size change). Shadow and Halo reach past the button.
 local function StyleButton(b, size, round)
     b:SetSize(size, size)
+    Chat.FitLink(b, size, size)
     local e = size * HALO_MARGIN
     for _, layer in ipairs({ { b.shadow, "Shadow", e }, { b.fill, "Body" }, { b.glow, "Glow" },
         { b.overlay, "Overlay" }, { b.press, "Press" }, { b.highlight, "Body" }, { b.flash, "Halo", e } }) do
@@ -363,6 +365,7 @@ function Bar.Layout()
         shownKeys[i] = item.key
         b.channel = item.channel
         b.r, b.g, b.b = Chat.Color(item.key)
+        Chat.SetLink(b, Chat.ButtonLink(item.key))
         StyleButton(b, size, round)
         LabelButton(b, item, size, onButton)
         TintButton(b)
@@ -430,6 +433,7 @@ function Bar.Layout()
         bar.bg:Hide()
     end
     if not bar.moving then Bar.ApplyPosition() end -- a refresh must not yank the bar out of a drag
+    Chat.UpdateKeys() -- (a key only works for a channel the player is in)
 end
 
 -- Rebuild on the next frame (many events can arrive at once).
@@ -510,7 +514,6 @@ end
 
 FCB.On("FCB_READY", function()
     playerGUID = UnitGUID("player")
-    Chat.ApplySticky()
     Bar.Create()
     -- channels can arrive several seconds after login
     C_Timer.After(3, Bar.Refresh)

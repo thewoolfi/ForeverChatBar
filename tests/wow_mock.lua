@@ -51,7 +51,7 @@ function strlenutf8(s) local _, n = tostring(s):gsub("[^\128-\191]", ""); return
 function tContains(t, v) for _, x in ipairs(t) do if x == v then return true end end return false end
 STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 
-C_AddOns = { GetAddOnMetadata = function(_, field) if field == "Version" then return "1.0.0" end end }
+C_AddOns = { GetAddOnMetadata = function(_, field) if field == "Version" then return "1.0.1" end end }
 
 C_Timer = {}
 function C_Timer.After(delay, fn)
@@ -212,13 +212,23 @@ function Region:SetClampedToScreen() end
 function Region:SetMovable(m) self.movable = m end
 function Region:SetDontSavePosition(v) self.dontSave = v end
 function Region:EnableMouse() end
+function Region:EnableKeyboard(on) self.keyboard = on end
+function Region:SetPropagateKeyboardInput(on)
+    if M.state.combat then error("SetPropagateKeyboardInput is refused to addons in combat") end
+    self.propagate = on
+end
+function Region:SetHyperlinksEnabled(on) self.linksOff = not on end
+function Region:IsMouseOver() return IsInside(M.mouseOn, self) end
+function Region:SetAtlas(atlas, useSize) self.atlas = atlas; if useSize then self:SetSize(16, 16) end end
+function Region:SetDesaturated(on) self.desaturated = on end
+function Region:GetEffectiveScale() return 1 end
 function Region:StartMoving() self.isMoving = true; log("StartMoving", self) end
 function Region:StopMovingOrSizing() self.isMoving = false end
 -- Position: tests set .left/.top (UIParent units / scale) to simulate a drag result
-function Region:GetLeft() return self.left end
-function Region:GetTop() return self.top end
+function Region:GetLeft() return self.left or (M.menuPlaced and M.Rect(self).left) end
+function Region:GetTop() return self.top or (M.menuPlaced and M.Rect(self).top) end
 function Region:GetBottom() return self.top and (self.top - self.height) end
-function Region:GetRight() return self.left and (self.left + self.width) end
+function Region:GetRight() return self.left and (self.left + self.width) or (M.menuPlaced and M.Rect(self).right) end
 function Region:RegisterForClicks(...) self.clicks = { ... } end
 function Region:RegisterForDrag(...) self.drags = { ... } end
 function Region:SetAttribute(k, v) self.attributes[k] = v end
@@ -226,6 +236,7 @@ function Region:GetAttribute(k) return self.attributes[k] end
 function Region:SetBackdrop(b) self.backdrop = b end
 function Region:SetBackdropColor(...) self.backdropColor = { ... } end
 function Region:SetBackdropBorderColor(...) self.backdropBorder = { ... } end
+-- A click on a plain frame of the addon. (A button of the bar or of its menu: W.Mouse, below.)
 function Region:Click(button) self:RunScript("OnClick", button or "LeftButton") end
 
 function Region:CreateTexture(name, layer, template, sublevel)
@@ -333,11 +344,17 @@ for _, e in ipairs({
     "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING",
     "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER",
     "CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_EMOTE", "CHAT_MSG_CHANNEL",
+    "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_BN_WHISPER_INFORM", "GLOBAL_MOUSE_DOWN", "GLOBAL_MOUSE_UP",
+    "UPDATE_BINDINGS", "PLAYER_REGEN_ENABLED",
 }) do M.knownEvents[e] = true end
 
 function CreateFrame(kind, name, parent, template)
+    if template == "InlineHyperlinkFrameTemplate" and M.noLinkTemplate then
+        error("Couldn't find inherited node: InlineHyperlinkFrameTemplate")
+    end
     local f = NewRegion(kind, name, parent)
     f.template = template
+    if template == "InlineHyperlinkFrameTemplate" then f.scripts.OnHyperlinkClick = M.GameLinkClick end
     M.frames[#M.frames + 1] = f
     if name then _G[name] = f end
     AutoFocus(f) -- a new EditBox under a visible parent takes the focus at once
@@ -357,6 +374,7 @@ function M.Fire(event, ...)
 end
 
 UIParent = CreateFrame("Frame", "UIParent")
+UIParent.width, UIParent.height = M.screen.width, M.screen.height
 GeneralDockManager = CreateFrame("Frame", "GeneralDockManager", UIParent)
 ChatFrame1 = CreateFrame("Frame", "ChatFrame1", UIParent)
 
@@ -371,9 +389,7 @@ function GameTooltip:SetText(text) self.lines = { text } end
 function GameTooltip:AddLine(text) self.lines[#self.lines + 1] = text end
 function GameTooltip:Hide() self.owner = nil; self.shown = false end
 function GameTooltip:Show() self.shown = true end
-function GameTooltip_AddErrorLine(tooltip, text) tooltip.lines[#tooltip.lines + 1] = text end
 function GameTooltip_AddNormalLine(tooltip, text) tooltip.lines[#tooltip.lines + 1] = text end
-function GameTooltip_AddHighlightLine(tooltip, text) tooltip.lines[#tooltip.lines + 1] = text end
 function GameTooltip_SetTitle(tooltip, text) tooltip.lines = { text } end
 
 SlashCmdList = {}
@@ -383,7 +399,7 @@ SlashCmdList = {}
 ---------------------------------------------------------------------------
 M.state = {
     group = false, raid = false, instanceGroup = false, leader = false, assistant = false,
-    guild = false, officer = false, lockdown = false,
+    guild = false, officer = false, lockdown = false, combat = false,
     channels = { [1] = "General - Elwynn Forest", [2] = "Trade - City" },
     community = {},
     target = nil, -- { name =, player = true, friend = true }
@@ -416,6 +432,12 @@ function ListChannelByName(name) log("ListChannelByName", name) end
 function LeaveChannelByName(name) log("LeaveChannelByName", name) end
 
 C_ChatInfo = { InChatMessagingLockdown = function() return S.lockdown end }
+function InCombatLockdown() return S.combat end
+function BNet_GetBNetIDAccount(name) return name == "Carol#1234" and 77 or nil end
+local function FontColor(r, g, b) return { GetRGB = function() return r, g, b end } end
+NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR, DISABLED_FONT_COLOR = FontColor(1, 0.82, 0), FontColor(1, 1, 1), FontColor(0.5, 0.5, 0.5)
+SOUNDKIT = { IG_MAINMENU_OPTION_CHECKBOX_ON = 856, IG_MAINMENU_OPTION_CHECKBOX_OFF = 857 }
+function PlaySound(kit) log("PlaySound", kit) end
 Constants = { ChatFrameConstants = { MaxChatChannels = 20 } }
 
 -- the chat colours
@@ -433,43 +455,266 @@ SAY, YELL, PARTY, RAID, RAID_WARNING, INSTANCE_CHAT = "Say", "Yell", "Party", "R
 GUILD, OFFICER, WHISPER, EMOTE = "Guild", "Officer", "Whisper", "Emote"
 SLASH_SAY1, SLASH_YELL1, SLASH_PARTY1, SLASH_RAID1 = "/s", "/y", "/p", "/ra"
 SLASH_RAID_WARNING1, SLASH_INSTANCE_CHAT1, SLASH_GUILD1, SLASH_OFFICER1 = "/rw", "/i", "/g", "/o"
-SLASH_WHISPER1, SLASH_SMART_WHISPER1, SLASH_EMOTE1 = "/w", "/w", "/e"
+SLASH_WHISPER1, SLASH_SMART_WHISPER1, SLASH_REPLY1, SLASH_EMOTE1 = "/cw", "/w", "/r", "/e"
 
 ---------------------------------------------------------------------------
--- The chat input. Addon code must not write Lua fields on it (in the game that taints it), so
--- the mock refuses any new field after it is built; its state lives in M.input.
+-- The chat input. What addon code opens, focuses or writes on stays the addon's for the game, which
+-- then refuses the player's own messages in a fight and the gamepad's buttons: so the mock refuses it
+-- all, except while the game's own code runs (M.game). The input's state lives in M.input.
 ---------------------------------------------------------------------------
 M.input = { attributes = {}, text = "", headerUpdates = 0, active = false }
 local input = M.input
-local EditBoxMethods = {}
-function EditBoxMethods:SetChatType(t) input.attributes.chatType = t end
-function EditBoxMethods:GetChatType() return input.attributes.chatType end
-function EditBoxMethods:SetChannelTarget(t) input.attributes.channelTarget = t end
-function EditBoxMethods:SetTellTarget(t)
-    if issecretvalue(t) then error("tainted code passed a secret value to SetAttribute") end
-    input.attributes.tellTarget = t
+M.game = false
+-- runs fn as the game's own code
+function M.AsGame(fn, ...)
+    local was = M.game
+    M.game = true
+    fn(...)
+    M.game = was
 end
-function EditBoxMethods:SetAttribute(k, v) input.attributes[k] = v end
+local function OnlyTheGame(what)
+    if not M.game then error("addon code must not do this to the chat input: " .. what, 3) end
+end
+local EditBoxMethods = {}
+function EditBoxMethods:SetAttribute(k, v)
+    if not M.game and issecretvalue(v) then error("tainted code passed a secret value to SetAttribute") end
+    input.attributes[k] = v
+    log("SetAttribute", k, v)
+end
 function EditBoxMethods:GetAttribute(k) return input.attributes[k] end
 function EditBoxMethods:UpdateHeader() input.headerUpdates = input.headerUpdates + 1 end
 function EditBoxMethods:GetText() return input.text end
-function EditBoxMethods:SetText(t) input.text = t; log("SetText", t) end
+function EditBoxMethods:SetText(t)
+    if tostring(t):sub(1, 1) == "/" then OnlyTheGame("SetText with a slash command") end
+    input.text = t
+    log("SetText", t)
+end
+function EditBoxMethods:Insert(t)
+    if tostring(t):sub(1, 1) == "/" then OnlyTheGame("Insert a slash command") end
+    input.text = input.text .. t
+    log("Insert", t)
+end
 function EditBoxMethods:IsShown() return input.active end
 function EditBoxMethods:HasFocus() return M.keyboardFocus == M.editBox end
+function EditBoxMethods:SetFocus() OnlyTheGame("SetFocus") end
+function EditBoxMethods:Show() OnlyTheGame("Show") end
 M.editBox = setmetatable({}, {
     __index = EditBoxMethods,
     __newindex = function(_, k) error("addon code wrote field '" .. tostring(k) .. "' on the chat input") end,
 })
-input.attributes.chatType = "SAY"
+input.attributes.chatType, input.attributes.stickyType = "SAY", "SAY"
+
+EventRegistry = { callbacks = {} }
+function EventRegistry:RegisterCallback(event, fn, owner)
+    self.callbacks[event] = self.callbacks[event] or {}
+    table.insert(self.callbacks[event], function(...) fn(owner, ...) end)
+end
+-- the game calls the addons that asked for it, as addon code
+local function Trigger(event, ...)
+    local was = M.game
+    M.game = false
+    for _, fn in ipairs(EventRegistry.callbacks[event] or {}) do fn(...) end
+    M.game = was
+end
+
+-- What the game does with a command put into its input ("/g hello"), the frame after.
+local COMMANDS = {}
+for _, key in ipairs({ "SAY", "YELL", "PARTY", "RAID", "RAID_WARNING", "INSTANCE_CHAT", "GUILD", "OFFICER", "EMOTE" }) do
+    COMMANDS[_G["SLASH_" .. key .. "1"]] = key
+end
+local function Parse()
+    local command, rest = input.text:match("^(/%S+)%s*(.*)$")
+    if not command then return end
+    local attributes, number = input.attributes, tonumber(command:match("^/(%d+)$"))
+    if number and S.channels[number] then
+        attributes.chatType, attributes.channelTarget, input.text = "CHANNEL", number, rest
+    elseif COMMANDS[command] then
+        attributes.chatType, input.text = COMMANDS[command], rest
+    elseif command == SLASH_REPLY1 then
+        if S.lastTell then attributes.chatType, attributes.tellTarget, input.text = S.lastTellType, S.lastTell, rest end
+    elseif command == SLASH_WHISPER1 or command == SLASH_SMART_WHISPER1 then
+        local name, text = rest:match("^(%S+)%s(.*)$")
+        if name then attributes.chatType, attributes.tellTarget, input.text = "WHISPER", name, text end
+    end
+end
+M.Parse = Parse -- (a test types a name after "/w " and calls it)
 
 ChatFrameUtil = {}
 function ChatFrameUtil.ChooseBoxForSend() return M.editBox end
 function ChatFrameUtil.GetActiveWindow() return input.active and M.editBox or nil end
 function ChatFrameUtil.ActivateChat(editBox)
+    OnlyTheGame("ActivateChat")
     assert(editBox == M.editBox)
     input.active = true
     M.keyboardFocus = editBox -- (the game: editBox:SetFocus())
     log("ActivateChat")
+    Trigger("ChatFrame.OnEditBoxFocusGained", editBox)
+end
+function ChatFrameUtil.OpenChat(text)
+    OnlyTheGame("OpenChat")
+    ChatFrameUtil.ActivateChat(M.editBox)
+    if text then C_Timer.After(0, function() input.text = text; Parse() end) end
+end
+-- Enter, and what is typed then goes out: the game's own way, with its stickyType
+function M.Send(text)
+    if not input.active then M.AsGame(ChatFrameUtil.OpenChat) end
+    if text then input.text = text end
+    M.AsGame(Trigger, "ChatFrame.OnEditBoxPreSendText", M.editBox)
+    local attributes = input.attributes
+    log("Sent", attributes.chatType, input.text, attributes.chatType == "CHANNEL" and attributes.channelTarget or attributes.tellTarget)
+    local sticky = attributes.chatType == "BN_WHISPER" and "WHISPER" or attributes.chatType
+    if ChatTypeInfo[sticky].sticky == 1 then attributes.stickyType = attributes.chatType end
+    M.Escape()
+    M.RunTimers()
+end
+function M.Escape()
+    input.attributes.chatType = input.attributes.stickyType
+    input.text, input.active = "", false
+    if M.keyboardFocus == M.editBox then M.keyboardFocus = nil end
+end
+
+-- The game's handler of a click on a link in a frame of its template.
+function M.GameLinkClick(_, link, _, button)
+    if button ~= "LeftButton" then error("the game's own menu for links opened: " .. link .. " " .. tostring(button)) end
+    log("Link", link)
+    M.AsGame(function()
+        local kind, rest = link:match("^(%a+):(.*)$")
+        if kind == "channel" then
+            local command, target = strsplit(":", rest)
+            ChatFrameUtil.OpenChat("/" .. (command == "channel" and target or command))
+        elseif kind == "player" then
+            ChatFrameUtil.OpenChat(SLASH_WHISPER1 .. " " .. strsplit(":", rest) .. " ")
+        elseif kind == "BNplayer" then
+            input.attributes.chatType, input.attributes.tellTarget = "BN_WHISPER", (strsplit(":", rest))
+            ChatFrameUtil.OpenChat("")
+        else
+            error("unknown link " .. link)
+        end
+    end)
+end
+
+---------------------------------------------------------------------------
+-- The mouse, as it is over a frame with links: a click on a link goes to the link alone, the frame's
+-- own OnMouseDown, OnMouseUp and OnClick don't run.
+---------------------------------------------------------------------------
+M.mouseOn, M.mouseButtons = nil, {}
+function GetMouseFoci() return { M.covered or M.mouseOn or UIParent } end
+function DoesAncestryIncludeAny(ancestor, frames)
+    for _, f in ipairs(frames) do if IsInside(f, ancestor) then return true end end
+    return false
+end
+function IsMouseButtonDown(button) return M.mouseButtons[button] == true end
+function GetCursorPosition() return M.cursor and M.cursor[1] or 100, M.cursor and M.cursor[2] or 300 end
+function strsplit(sep, text)
+    local parts = {}
+    for part in (text .. sep):gmatch("(.-)%" .. sep) do parts[#parts + 1] = part end
+    return unpack(parts)
+end
+
+-- The link under the mouse: the font string of the frame that has one, or nil.
+function M.LinkOf(f)
+    if f.linksOff or not f.scripts.OnHyperlinkClick then return nil end
+    for _, r in ipairs(f.children) do
+        local link = r.kind == "FontString" and r.shown and (r.text or ""):match("^|H(.-)|h")
+        if link then return link end
+    end
+end
+function M.Tick() -- a frame passes
+    if M.mouseOn then M.mouseOn:RunScript("OnUpdate", 0.01) end
+    M.RunTimers(0.01)
+end
+function M.MouseOver(f)
+    M.mouseOn = f
+    f:RunScript(M.LinkOf(f) and "OnHyperlinkEnter" or "OnEnter")
+    M.Tick()
+end
+function M.MouseAway()
+    local f = M.mouseOn
+    M.mouseOn = nil
+    if f then
+        f:RunScript("OnLeave")
+        f:RunScript("OnUpdate", 0.01)
+    end
+    M.RunTimers(0.01)
+end
+function M.MouseDown(button)
+    M.mouseButtons[button] = true
+    if button == "LeftButton" then M.LeftMouseDown() end
+    M.Fire("GLOBAL_MOUSE_DOWN", button)
+    M.Tick()
+end
+function M.MouseUp(button)
+    local f = M.mouseOn
+    M.mouseButtons[button] = nil
+    local link = f and M.LinkOf(f)
+    if link then
+        f.scripts.OnHyperlinkClick(f, link, "", button)
+    elseif f and button == "LeftButton" then
+        f:RunScript("OnClick", button)
+    end
+    M.Fire("GLOBAL_MOUSE_UP", button)
+    M.RunTimers(0.2)
+    if M.mouseOn then M.Tick() end
+end
+-- The mouse goes to a frame, clicks it and goes away.
+function M.Mouse(f, button)
+    button = button or "LeftButton"
+    M.MouseOver(f)
+    M.MouseDown(button)
+    M.MouseUp(button)
+    M.MouseAway()
+end
+
+---------------------------------------------------------------------------
+-- Keys
+---------------------------------------------------------------------------
+M.keysOf, M.overrides, M.keysDown = {}, {}, {}
+function GetBindingKey(command) return unpack(M.keysOf[command] or {}) end
+function SetOverrideBinding(_, isPriority, key, command)
+    if S.combat then error("SetOverrideBinding is refused to addons in combat") end
+    assert(isPriority == false)
+    M.overrides[key] = command
+    log("SetOverrideBinding", key, command)
+end
+function ClearOverrideBindings()
+    if S.combat then error("ClearOverrideBindings is refused to addons in combat") end
+    wipe(M.overrides)
+    log("ClearOverrideBindings")
+end
+function IsKeyDown(key) return M.keysDown[key] == true end
+function IsAltKeyDown() return M.keysDown.ALT == true end
+function IsShiftKeyDown() return M.keysDown.SHIFT == true end
+-- A key is pressed and let go: the game's own action for it, or the addon's.
+function M.Press(key)
+    local plain, isLetter = key, true
+    while plain:find("^%u+%-.") do
+        local mod, rest = plain:match("^(%u+)%-(.+)$")
+        M.keysDown[mod], plain, isLetter = true, rest, isLetter and mod == "SHIFT"
+    end
+    M.keysDown[plain] = true
+    M.ctrl = M.keysDown.CTRL == true
+    local number = plain:match("^BUTTON(%d+)$")
+    if number then M.mouseButtons["Button" .. number] = true end
+    local command = M.overrides[key]
+    if command == "OPENCHAT" then
+        M.AsGame(ChatFrameUtil.OpenChat)
+    elseif command == "REPLY" then
+        input.attributes.chatType, input.attributes.tellTarget = S.lastTellType, S.lastTell
+        M.AsGame(ChatFrameUtil.OpenChat, "")
+    elseif command == "REPLY2" then
+        input.attributes.chatType, input.attributes.tellTarget = S.lastToldType, S.lastTold
+        M.AsGame(ChatFrameUtil.OpenChat, "")
+    else
+        for action, keys in pairs(M.keysOf) do
+            if tContains(keys, key) then ForeverChatBar.Use(action:match("^FOREVERCHATBAR_(.+)$")) end
+        end
+    end
+    -- a letter key is typed too, into whatever has the keyboard by now
+    if isLetter and #plain == 1 and M.keyboardFocus == M.editBox then input.text = input.text .. plain:lower() end
+    wipe(M.keysDown)
+    wipe(M.mouseButtons)
+    M.ctrl = false
+    M.RunTimers(0.2)
 end
 
 -- A left click anywhere: Blizzard's GLOBAL_MOUSE_DOWN handler takes the keyboard focus off the chat
@@ -482,53 +727,40 @@ function M.LeftMouseDown()
         MoveFocus(nil)
     end
 end
-function ChatFrameUtil.OpenChat() error("ChatFrameUtil.OpenChat must not be used (it writes fields on the input)") end
-function ChatFrameUtil.ReplyTell() error("ChatFrameUtil.ReplyTell must not be used (it calls OpenChat)") end
-function ChatFrameUtil.GetLastTellTarget() return S.lastTell, S.lastTellType end
+function ChatFrameUtil.GetLastTellTarget()
+    if not M.game and issecretvalue(S.lastTell) then error("attempt to compare a secret value") end -- (it compares it with "")
+    return S.lastTell, S.lastTellType
+end
 function ChatFrameUtil.GetLastToldTarget() return S.lastTold, S.lastToldType end
 function ChatFrameUtil.ResolveChannelName(name) return "Community: " .. name end
 
 ---------------------------------------------------------------------------
--- Menus: CreateContextMenu runs the generator into a plain tree the tests can read and click
+-- Menus. The game's own must not be opened by the addon (with the gamepad on it taints the handling
+-- of its buttons); the addon's menu is read and clicked through its rows.
 ---------------------------------------------------------------------------
-local Description = {}
-Description.__index = Description
-local function NewDescription(kind, text, a, b, data)
-    return setmetatable({ kind = kind, text = text, a = a, b = b, data = data, children = {}, enabled = true }, Description)
-end
-function Description:add(d) self.children[#self.children + 1] = d; return d end
-function Description:CreateTitle(text) return self:add(NewDescription("title", text)) end
-function Description:CreateDivider() return self:add(NewDescription("divider")) end
-function Description:CreateButton(text, fn, data) return self:add(NewDescription("button", text, fn, nil, data)) end
-function Description:CreateCheckbox(text, isSel, setSel, data) return self:add(NewDescription("checkbox", text, isSel, setSel, data)) end
-function Description:CreateRadio(text, isSel, setSel, data) return self:add(NewDescription("radio", text, isSel, setSel, data)) end
-function Description:SetEnabled(v) self.enabled = v end
-function Description:SetTooltip(fn) self.tooltip = fn end
-function Description:IsEnabled()
-    if type(self.enabled) == "function" then return self.enabled(self) end
-    return self.enabled
-end
-function Description:IsSelected() return self.a(self.data) end
-function Description:Pick()
-    assert(self:IsEnabled(), "picked a disabled menu item: " .. tostring(self.text))
-    if self.kind == "button" then return self.a(self.data) end
-    return self.b(self.data)
-end
--- Finds a child by its text (plain find)
-function Description:Find(text)
-    for _, c in ipairs(self.children) do
-        if c.text and c.text:find(text, 1, true) then return c end
+MenuUtil = setmetatable({}, { __index = function(_, k) error("the addon must not use the game's menus: MenuUtil." .. k) end })
+
+-- A row of the open menu by its text (plain find); level 2: of the submenu.
+function M.Row(text, level)
+    for _, row in ipairs(M.ns.Menu.Rows(level)) do
+        if row.text:GetText():find(text, 1, true) then return row end
     end
 end
-MenuUtil = {}
-function MenuUtil.CreateContextMenu(owner, generator)
-    local root = NewDescription("root")
-    generator(owner, root)
-    M.menu = root
-    log("CreateContextMenu", owner)
-    return root
+function M.RowEnabled(row) return row.text.textColor[1] ~= 0.5 end -- (grey: not now)
+function M.Pick(text, level)
+    local row = assert(M.Row(text, level), "no such row: " .. text)
+    assert(M.RowEnabled(row), "picked a grey row: " .. text)
+    M.Mouse(row)
 end
-function MenuUtil.GetElementText(d) return d.text end
+-- The menu of a button of the bar, or of the bar's end (key: nil).
+function M.OpenMenu(key)
+    if key then
+        M.Mouse(M.ns.Bar.Button(key), "RightButton")
+    else
+        M.ns.Bar.Grips()[1]:Click("RightButton")
+    end
+    return M.ns.Menu.Rows()
+end
 
 ---------------------------------------------------------------------------
 -- Esc > Options

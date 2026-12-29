@@ -174,7 +174,7 @@ end
 function FCB.Command(msg)
     local cmd = strtrim(tostring(msg or "")):lower()
     if cmd == "" then
-        FCB.Menu.OpenOptions(FCB.Bar.frame and FCB.Bar.frame:IsShown() and FCB.Bar.frame or UIParent)
+        FCB.Menu.OpenOptions()
     elseif cmd == "show" then
         FCB.Set("shown", true)
         FCB.Print(L["Bar shown."])
